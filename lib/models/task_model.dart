@@ -21,8 +21,15 @@ class Task {
   final Color tagBg, tagFg;
   final String id, catatan;
   final DateTime? deadline;
+  final DateTime? tanggalSelesai; // BARU
+  final bool dihapus; 
   const Task(this.title, this.course, this.date, this.done, this.tagBg, this.tagFg,
-      {this.urgent = false, this.id = '', this.deadline, this.catatan = ''});
+      {this.urgent = false,
+      this.id = '',
+      this.deadline,
+      this.tanggalSelesai, // BARU
+      this.dihapus = false,
+      this.catatan = ''});
 
   static const _palet = [
     [Color(0xFFDCE8FF), Color(0xFF2F5FB3)],
@@ -42,10 +49,14 @@ class Task {
   static String formatPanjang(DateTime? d) =>
       d == null ? '' : '${d.day} ${_bulanPanjang[d.month - 1]} ${d.year}';
 
+  // BARU: teks untuk halaman Riwayat, contoh "Selesai 19 Okt"
+  String get teksSelesai => 'Selesai ${formatTanggal(tanggalSelesai)}';
+
   factory Task.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data();
     final done = d['selesai'] == true;
     final deadline = (d['deadline'] as Timestamp?)?.toDate();
+    final tanggalSelesai = (d['tanggal_selesai'] as Timestamp?)?.toDate(); // BARU
     final course = (d['mata_kuliah'] ?? '').toString();
     final warna = _palet[course.hashCode.abs() % _palet.length];
     final urgent = !done &&
@@ -61,25 +72,9 @@ class Task {
       urgent: urgent,
       id: doc.id,
       deadline: deadline,
+      tanggalSelesai: tanggalSelesai, // BARU
+      dihapus: d['dihapus'] == true,
       catatan: (d['catatan'] ?? '').toString(),
     );
   }
 }
-
-// DATA DUMMY (masih dipakai history_page)
-const dummyTasks = [
-  Task('Laporan Praktikum Basis Data', 'Basis Data', '23 Okt', false, Color(0xFFDCE8FF), Color(0xFF2F5FB3), urgent: true),
-  Task('Proposal Project Flutter', 'Pemrograman Mobile', '25 Okt', false, Color(0xFFFFD9E0), Color(0xFFC2185B)),
-  Task('Rangkuman Jurnal Keamanan', 'Keamanan Siber', '27 Okt', false, Color(0xFFCDEFF5), Color(0xFF0E7490)),
-  Task('Tugas Analisis Dataset', 'Data Science', '19 Okt', true, Color(0xFFCDEFD9), Color(0xFF2E7D5B)),
-];
-
-const historyThisWeek = [
-  Task('Tugas Analisis Dataset', 'Data Science', 'Selesai 19 Okt', true, Color(0xFFCDEFD9), Color(0xFF2E7D5B)),
-  Task('Laporan Praktikum Cloud', 'Cloud Computing', 'Selesai 17 Okt', true, Color(0xFFE3D9FF), Color(0xFF6A3FC4)),
-];
-
-const historyBefore = [
-  Task('Makalah Jaringan Komputer', 'Jaringan Komputer', 'Selesai 12 Okt', true, Color(0xFFCDEFD9), Color(0xFF2E7D5B)),
-  Task('Kuis Pemrograman Web', 'Pemrograman Web', 'Selesai 8 Okt', true, Color(0xFFFFD9E0), Color(0xFFC2185B)),
-];

@@ -17,7 +17,7 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   int filter = 0; // 0 semua, 1 belum, 2 selesai
   final filters = const ['Semua', 'Belum Selesai', 'Selesai'];
-  late final Stream<List<Task>> _stream = TugasService.daftar();
+  late final Stream<List<Task>> _stream = TugasService.daftarHome();
 
   List<Task> _filtered(List<Task> all) =>
       all.where((t) => filter == 0 || (filter == 1 ? !t.done : t.done)).toList();

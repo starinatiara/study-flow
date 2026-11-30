@@ -5,7 +5,8 @@ import '../models/task_model.dart';
 class TugasService {
   static final _col = FirebaseFirestore.instance.collection('tugas');
 
-  static Stream<List<Task>> daftar() {
+  // Semua tugas milik user (termasuk yang sudah "dihapus" dari Home)
+  static Stream<List<Task>> _semua() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return Stream.value([]);
     return _col.where('user_id', isEqualTo: uid).snapshots().map((snap) {
@@ -19,6 +20,14 @@ class TugasService {
     });
   }
 
+  // Untuk Home: sembunyikan tugas yang sudah dihapus
+  static Stream<List<Task>> daftarHome() =>
+      _semua().map((l) => l.where((t) => !t.dihapus).toList());
+
+  // Untuk Riwayat: semua tugas selesai, walau sudah dihapus dari Home
+  static Stream<List<Task>> daftarRiwayat() =>
+      _semua().map((l) => l.where((t) => t.done).toList());
+
   static Future<void> tambah(TaskFormData d) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) throw Exception('Belum login');
@@ -30,6 +39,7 @@ class TugasService {
       'catatan': d.catatan.isEmpty ? null : d.catatan,
       'selesai': d.selesai,
       'tanggal_selesai': d.selesai ? Timestamp.now() : null,
+      'dihapus': false,
       'created_at': FieldValue.serverTimestamp(),
     });
   }
@@ -50,5 +60,15 @@ class TugasService {
     return _col.doc(lama.id).update(data);
   }
 
-  static Future<void> hapus(String id) => _col.doc(id).delete();
+  // Selesai -> hanya disembunyikan dari Home (tetap ada di Riwayat)
+  // Belum selesai -> dihapus permanen
+  static Future<void> hapus(String id) async {
+    final ref = _col.doc(id);
+    final doc = await ref.get();
+    if (doc.data()?['selesai'] == true) {
+      await ref.update({'dihapus': true});
+    } else {
+      await ref.delete();
+    }
+  }
 }

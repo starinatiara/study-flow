@@ -27,12 +27,21 @@ class _TaskFormState extends State<TaskForm> {
   late final _catatan = TextEditingController(text: widget.catatan);
   DateTime? _date;
   bool _saving = false;
+  String? _errJudul, _errCourse, _errDeadline;
 
   static const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
   @override
   void initState() {
     super.initState();
+    // Hilangkan pesan error begitu field diisi
+    _title.addListener(() {
+      if (_errJudul != null && _title.text.trim().isNotEmpty) setState(() => _errJudul = null);
+    });
+    _course.addListener(() {
+      if (_errCourse != null && _course.text.trim().isNotEmpty) setState(() => _errCourse = null);
+    });
+
     // Baca tanggal awal (contoh: "25 Oktober 2026") untuk halaman Edit
     final parts = widget.deadline.split(' ');
     if (parts.length == 3) {
@@ -56,14 +65,27 @@ class _TaskFormState extends State<TaskForm> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
   }
 
+  // Teks error merah kecil di bawah kotak
+  Widget _error(String? msg) => msg == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(msg, style: const TextStyle(fontSize: 10, color: AppColors.red)),
+        );
+
   Future<void> _simpan() async {
     if (_saving) return;
     final judul = _title.text.trim();
     final course = _course.text.trim();
-    if (judul.isEmpty || course.isEmpty || _date == null) {
-      _pesan('Judul, mata kuliah, dan deadline wajib diisi');
-      return;
-    }
+
+    // Error tampil di bawah tiap kotak, bukan SnackBar
+    setState(() {
+      _errJudul = judul.isEmpty ? 'Judul tugas wajib diisi' : null;
+      _errCourse = course.isEmpty ? 'Mata kuliah wajib diisi' : null;
+      _errDeadline = _date == null ? 'Deadline wajib diisi' : null;
+    });
+    if (_errJudul != null || _errCourse != null || _errDeadline != null) return;
+
     setState(() => _saving = true);
     try {
       await widget.onSave(TaskFormData(
@@ -127,6 +149,7 @@ class _TaskFormState extends State<TaskForm> {
       setState(() {
         _date = DateTime(picked.year, picked.month, picked.day);
         _deadline.text = '${picked.day} ${_bulan[picked.month - 1]} ${picked.year}';
+        _errDeadline = null;
       });
     }
   }
@@ -158,7 +181,9 @@ class _TaskFormState extends State<TaskForm> {
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             AppTextField(label: 'Judul Tugas', hint: 'Contoh: Laporan Praktikum', controller: _title),
+            _error(_errJudul),
             AppTextField(label: 'Mata Kuliah', hint: 'Pilih mata kuliah', controller: _course),
+            _error(_errCourse),
             AppTextField(
               label: 'Deadline',
               hint: 'Pilih tanggal',
@@ -167,6 +192,7 @@ class _TaskFormState extends State<TaskForm> {
               onTap: _pickDate,
               suffixIcon: Icons.calendar_today_outlined,
             ),
+            _error(_errDeadline),
             AppTextField(label: 'Catatan', hint: 'Opsional', multiline: true, controller: _catatan),
             const Text('Status Pengerjaan', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),

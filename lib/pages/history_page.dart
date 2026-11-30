@@ -1,14 +1,78 @@
 import 'package:flutter/material.dart';
 import '../models/task_model.dart';
+import '../services/tugas_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/common_widgets.dart';
 
-class HistoryPage extends StatelessWidget {
+class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
 
-  // Semua tugas selesai dalam satu daftar (terbaru di atas), tanpa pengelompokan
-  List<Task> get _items => [...historyThisWeek, ...historyBefore];
+  @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  late final Stream<List<Task>> _stream = TugasService.daftarRiwayat();
+  final _searchCtrl = TextEditingController(); // BARU
+  String _query = ''; // BARU
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  // Ambil tugas selesai, saring berdasarkan nama, terbaru di atas
+  List<Task> _selesai(List<Task> all) {
+    final q = _query.trim().toLowerCase();
+    final list = all
+        .where((t) => t.done && (q.isEmpty || t.title.toLowerCase().contains(q)))
+        .toList();
+    list.sort((a, b) {
+      final x = a.tanggalSelesai, y = b.tanggalSelesai;
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return y.compareTo(x);
+    });
+    return list;
+  }
+
+  // BARU: kolom pencarian
+  Widget _searchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: TextField(
+          controller: _searchCtrl,
+          onChanged: (v) => setState(() => _query = v),
+          style: const TextStyle(fontSize: 11),
+          decoration: InputDecoration(
+            hintText: 'Cari nama tugas...',
+            hintStyle: const TextStyle(fontSize: 11, color: AppColors.grey),
+            prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.grey),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close, size: 16, color: AppColors.grey),
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() => _query = '');
+                    },
+                  ),
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _item(Task t) {
     return Container(
@@ -32,7 +96,10 @@ class HistoryPage extends StatelessWidget {
             Row(children: [
               TagChip(t.course, t.tagBg, t.tagFg),
               const SizedBox(width: 6),
-              Text(t.date, style: const TextStyle(fontSize: 8, color: AppColors.green, fontWeight: FontWeight.w600)),
+              Text(
+                t.tanggalSelesai != null ? t.teksSelesai : 'Selesai',
+                style: const TextStyle(fontSize: 8, color: AppColors.green, fontWeight: FontWeight.w600),
+              ),
             ]),
           ]),
         ),
@@ -54,10 +121,31 @@ class HistoryPage extends StatelessWidget {
             Text('Tugas yang sudah kamu selesaikan', style: TextStyle(fontSize: 10)),
           ]),
         ),
+        _searchBar(), // BARU
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            children: _items.map(_item).toList(),
+          child: StreamBuilder<List<Task>>(
+            stream: _stream,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return Center(child: Text('Gagal memuat riwayat (${snap.error})', style: const TextStyle(fontSize: 11)));
+              }
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final items = _selesai(snap.data ?? []);
+              if (items.isEmpty) {
+                return Center(
+                  child: Text(
+                    _query.trim().isEmpty ? 'Belum ada tugas selesai' : 'Tugas tidak ditemukan', // BARU
+                    style: const TextStyle(fontSize: 11, color: AppColors.grey),
+                  ),
+                );
+              }
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                children: items.map(_item).toList(),
+              );
+            },
           ),
         ),
       ]),
